@@ -1,0 +1,5 @@
+DECLARE $before AS Int64; DECLARE $last_id AS Utf8;
+$all = %s;
+SELECT * FROM $all
+WHERE created_at < $before OR (created_at = $before AND id > $last_id)
+ORDER BY created_at DESC, id ASC LIMIT %d;

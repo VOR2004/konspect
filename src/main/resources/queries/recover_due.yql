@@ -1,0 +1,7 @@
+DECLARE $now AS Int64;
+$all = %s;
+UPSERT INTO %s (id, job_id, created_at, stage, revision, available_at)
+    SELECT event_id AS id, id AS job_id, $now AS created_at, stage, revision, next_at AS available_at
+    FROM $all WHERE stage != "DONE"u AND next_at <= $now AND lease_until <= $now
+    AND (status IN ("QUEUED"u, "PROCESSING"u) OR stage = "CLEANUP"u)
+    ORDER BY next_at, id LIMIT %d;

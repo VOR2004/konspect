@@ -1,0 +1,4 @@
+DECLARE $id AS Utf8;
+SELECT lease_token, COALESCE(revision, CAST(0 AS Int64)) AS revision,
+    COALESCE(finished_at, CAST(0 AS Int64)) AS finished_at
+FROM %s WHERE id = $id;

@@ -1,0 +1,17 @@
+DECLARE $id AS Utf8; DECLARE $revision AS Int64; DECLARE $stage AS Utf8; DECLARE $json AS Utf8;
+DECLARE $video AS Utf8; DECLARE $pdf AS Utf8; DECLARE $error AS Utf8; DECLARE $status AS Utf8;
+DECLARE $event AS Utf8; DECLARE $now AS Int64; DECLARE $next AS Int64;
+DECLARE $attempts AS Int64; DECLARE $finished AS Int64;
+$next_event = AsList(AsStruct(
+    $event AS id, $id AS job_id, $now AS created_at,
+    $stage AS stage, $revision AS revision, $next AS available_at
+));
+UPDATE %s SET stage = $stage, revision = $revision, state_json = $json, video_key = $video,
+    pdf_key = $pdf, error = $error, attempts = $attempts, event_id = $event, next_at = $next,
+    lease_token = ""u, lease_until = CAST(0 AS Int64), finished_at = $finished
+    WHERE id = $id;
+UPDATE %s SET status = $status WHERE id = $id;
+UPSERT INTO %s (id, job_id, created_at, stage, revision, available_at)
+    SELECT id, job_id, created_at, stage, revision, available_at
+    FROM AS_TABLE($next_event)
+    WHERE stage != "DONE"u;

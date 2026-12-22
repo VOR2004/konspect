@@ -1,0 +1,11 @@
+SELECT j.id AS id, j.created_at AS created_at, j.title AS title,
+    j.video_url AS video_url, j.status AS status,
+    COALESCE(p.error, ""u) AS error, COALESCE(p.video_key, ""u) AS video_key,
+    COALESCE(p.pdf_key, ""u) AS pdf_key, COALESCE(p.state_json, "{}"u) AS state_json,
+    COALESCE(p.stage, IF(j.status IN ("FAILED"u, "SUCCEEDED"u), "CLEANUP"u, "VALIDATE"u)) AS stage,
+    COALESCE(p.revision, CAST(0 AS Int64)) AS revision,
+    COALESCE(p.event_id, j.id) AS event_id,
+    COALESCE(p.next_at, j.created_at) AS next_at,
+    COALESCE(p.lease_until, CAST(0 AS Int64)) AS lease_until,
+    COALESCE(p.attempts, CAST(0 AS Int64)) AS attempts
+FROM %s AS j LEFT JOIN %s AS p ON j.id = p.id

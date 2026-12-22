@@ -1,0 +1,11 @@
+DECLARE $timeout_error AS Utf8; DECLARE $before AS Int64; DECLARE $now AS Int64; DECLARE $next AS Int64;
+$all = %s;
+$expired = SELECT * FROM $all WHERE status IN ("QUEUED"u, "PROCESSING"u) AND created_at <= $before;
+UPSERT INTO %s (id, lease_token, lease_until, attempts, video_key, error, stage,
+               revision, state_json, event_id, next_at, pdf_key, finished_at)
+    SELECT id, ""u AS lease_token, CAST(0 AS Int64) AS lease_until, CAST(0 AS Int64) AS attempts,
+        video_key, $timeout_error AS error, "CLEANUP"u AS stage,
+        revision + CAST(1 AS Int64) AS revision, state_json, event_id, $next AS next_at,
+        ""u AS pdf_key, $now AS finished_at FROM $expired;
+UPDATE %s ON
+    SELECT id, "FAILED"u AS status FROM $expired;

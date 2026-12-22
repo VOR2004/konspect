@@ -1,0 +1,2 @@
+DECLARE $id AS Utf8;
+DELETE FROM %s WHERE id = $id;

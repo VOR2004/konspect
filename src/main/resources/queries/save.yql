@@ -1,0 +1,6 @@
+DECLARE $id AS Utf8; DECLARE $created AS Int64;
+DECLARE $title AS Utf8; DECLARE $url AS Utf8;
+UPSERT INTO %s (id, created_at, title, video_url, status)
+    VALUES ($id, $created, $title, $url, "QUEUED"u);
+UPSERT INTO %s (id, job_id, created_at, stage, revision, available_at)
+    VALUES ($id, $id, $created, "VALIDATE"u, CAST(0 AS Int64), $created);

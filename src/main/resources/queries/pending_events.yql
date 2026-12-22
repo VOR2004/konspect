@@ -1,0 +1,6 @@
+DECLARE $now AS Int64;
+SELECT id, job_id, created_at, COALESCE(stage, "VALIDATE"u) AS stage,
+    COALESCE(revision, CAST(0 AS Int64)) AS revision,
+    COALESCE(available_at, created_at) AS available_at
+FROM %s WHERE COALESCE(available_at, created_at) <= $now
+ORDER BY available_at, id LIMIT %d;

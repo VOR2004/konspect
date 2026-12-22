@@ -1,0 +1,8 @@
+DECLARE $id AS Utf8; DECLARE $token AS Utf8; DECLARE $until AS Int64;
+DECLARE $attempts AS Int64; DECLARE $video AS Utf8; DECLARE $error AS Utf8;
+DECLARE $stage AS Utf8; DECLARE $revision AS Int64; DECLARE $json AS Utf8;
+DECLARE $event AS Utf8; DECLARE $next AS Int64; DECLARE $pdf AS Utf8; DECLARE $status AS Utf8;
+UPSERT INTO %s (id, lease_token, lease_until, attempts, video_key, error,
+               stage, revision, state_json, event_id, next_at, pdf_key)
+    VALUES ($id, $token, $until, $attempts, $video, $error, $stage, $revision, $json, $event, $next, $pdf);
+UPDATE %s SET status = $status WHERE id = $id;
