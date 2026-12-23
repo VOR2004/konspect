@@ -49,22 +49,6 @@ locals {
   }
 }
 
-resource "yandex_ydb_table" "app" {
-  for_each          = local.table_columns
-  path              = "${var.prefix}-${each.key}"
-  connection_string = yandex_ydb_database_serverless.app.ydb_full_endpoint
-  primary_key       = ["id"]
-
-  dynamic "column" {
-    for_each = each.value
-    content {
-      name     = column.key
-      type     = column.value
-      not_null = !contains(local.nullable_columns, column.key)
-    }
-  }
-}
-
 resource "yandex_iam_service_account" "queue_manager" {
   name        = "${var.prefix}-queue-manager"
   description = "Terraform: создание и удаление очереди приложения"
@@ -88,7 +72,7 @@ resource "yandex_message_queue" "jobs" {
   message_retention_seconds  = 86400
   access_key                 = sensitive(yandex_iam_service_account_static_access_key.queue_manager.access_key)
   secret_key                 = yandex_iam_service_account_static_access_key.queue_manager.secret_key
-  depends_on                 = [yandex_resourcemanager_folder_iam_member.queue_manager]
+  depends_on                 = [time_sleep.iam_ready]
 }
 
 resource "yandex_iam_service_account" "web" {
@@ -97,7 +81,7 @@ resource "yandex_iam_service_account" "web" {
 }
 
 resource "yandex_resourcemanager_folder_iam_member" "web" {
-  for_each  = toset(["ymq.writer", "ydb.editor", "ai.speechkit-stt.user", "ai.languageModels.user"])
+  for_each  = toset(["ymq.writer"])
   folder_id = var.folder_id
   role      = each.key
   member    = "serviceAccount:${yandex_iam_service_account.web.id}"
@@ -110,7 +94,7 @@ resource "yandex_iam_service_account_static_access_key" "web" {
 
 resource "yandex_lockbox_secret" "web" {
   name        = "${var.prefix}-web-credentials"
-  description = "Учётные данные веб-приложения для очереди"
+  description = "Ключи web: чтение Object Storage и отправка событий в очередь"
 }
 
 resource "yandex_lockbox_secret_version" "web" {
@@ -131,4 +115,13 @@ resource "yandex_lockbox_secret_iam_member" "web" {
   secret_id = yandex_lockbox_secret.web.id
   role      = "lockbox.payloadViewer"
   member    = "serviceAccount:${yandex_iam_service_account.web.id}"
+}
+
+resource "yandex_ydb_database_iam_binding" "application" {
+  database_id = yandex_ydb_database_serverless.app.id
+  role        = "ydb.editor"
+  members = [
+    "serviceAccount:${yandex_iam_service_account.web.id}",
+    "serviceAccount:${yandex_iam_service_account.worker.id}",
+  ]
 }

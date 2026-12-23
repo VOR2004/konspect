@@ -23,5 +23,11 @@ resource "yandex_storage_bucket" "files" {
 resource "yandex_storage_bucket_iam_binding" "worker" {
   bucket  = yandex_storage_bucket.files.bucket
   role    = "storage.editor"
+  members = ["serviceAccount:${yandex_iam_service_account.worker.id}"]
+}
+
+resource "yandex_storage_bucket_iam_binding" "web" {
+  bucket  = yandex_storage_bucket.files.bucket
+  role    = "storage.viewer"
   members = ["serviceAccount:${yandex_iam_service_account.web.id}"]
 }

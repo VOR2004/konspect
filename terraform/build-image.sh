@@ -8,6 +8,9 @@ if [[ -z "${YC_TOKEN:-}" ]]; then
   exit 1
 fi
 
+# yc и Docker credential helper используют тот же IAM-токен, что и Terraform.
+export YC_IAM_TOKEN="$YC_TOKEN"
+
 if [[ -z "${IMAGE_URL:-}" ]]; then
   printf 'Terraform не передал адрес Docker-образа.\n' >&2
   exit 1
@@ -41,4 +44,5 @@ docker buildx build \
   --provenance=false \
   --sbom=false \
   --output=type=registry,oci-mediatypes=false \
+  --load \
   -t "$IMAGE_URL" .

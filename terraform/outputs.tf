@@ -14,6 +14,10 @@ output "web_service_account_id" {
   value = yandex_iam_service_account.web.id
 }
 
+output "worker_service_account_id" {
+  value = yandex_iam_service_account.worker.id
+}
+
 output "queue_secret_id" {
   value = yandex_lockbox_secret.web.id
 }

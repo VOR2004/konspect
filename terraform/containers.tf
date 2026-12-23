@@ -13,7 +13,10 @@ resource "yandex_container_registry" "app" {
 resource "yandex_container_registry_iam_binding" "image_pull" {
   registry_id = yandex_container_registry.app.id
   role        = "container-registry.images.puller"
-  members     = ["serviceAccount:${yandex_iam_service_account.web.id}"]
+  members = [
+    "serviceAccount:${yandex_iam_service_account.web.id}",
+    "serviceAccount:${yandex_iam_service_account.worker.id}",
+  ]
 }
 
 resource "yandex_iam_service_account" "maintenance_trigger" {
@@ -24,12 +27,18 @@ resource "yandex_iam_service_account" "maintenance_trigger" {
 locals {
   container_modes = {
     web = {
-      memory  = 512
-      timeout = "30s"
+      memory         = 512
+      timeout        = "30s"
+      account_id     = yandex_iam_service_account.web.id
+      secret_id      = yandex_lockbox_secret.web.id
+      secret_version = yandex_lockbox_secret_version.web.id
     }
     worker = {
-      memory  = 1024
-      timeout = "600s"
+      memory         = 1024
+      timeout        = "600s"
+      account_id     = yandex_iam_service_account.worker.id
+      secret_id      = yandex_lockbox_secret.worker.id
+      secret_version = yandex_lockbox_secret_version.worker.id
     }
   }
 }
@@ -42,7 +51,7 @@ resource "yandex_serverless_container" "app" {
   core_fraction      = 100
   concurrency        = each.key == "worker" ? 2 : 1
   execution_timeout  = each.value.timeout
-  service_account_id = yandex_iam_service_account.web.id
+  service_account_id = each.value.account_id
 
   runtime {
     type = "http"
@@ -66,8 +75,8 @@ resource "yandex_serverless_container" "app" {
   dynamic "secrets" {
     for_each = toset(["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"])
     content {
-      id                   = yandex_lockbox_secret.web.id
-      version_id           = yandex_lockbox_secret_version.web.id
+      id                   = each.value.secret_id
+      version_id           = each.value.secret_version
       key                  = secrets.value
       environment_variable = secrets.value
     }
@@ -82,11 +91,8 @@ resource "yandex_serverless_container" "app" {
   }
 
   depends_on = [
-    yandex_container_registry_iam_binding.image_pull,
-    yandex_resourcemanager_folder_iam_member.web,
-    yandex_lockbox_secret_iam_member.web,
-    yandex_ydb_table.app,
-    yandex_storage_bucket_iam_binding.worker,
+    time_sleep.iam_ready,
+    terraform_data.schema,
   ]
 }
 
@@ -114,8 +120,7 @@ resource "yandex_function_trigger" "jobs" {
   }
 
   depends_on = [
-    yandex_resourcemanager_folder_iam_member.queue_reader,
-    yandex_serverless_container_iam_binding.maintenance,
+    time_sleep.invoker_ready,
   ]
 }
 
@@ -146,5 +151,5 @@ resource "yandex_function_trigger" "maintenance" {
     retry_interval     = "10"
   }
 
-  depends_on = [yandex_serverless_container_iam_binding.maintenance]
+  depends_on = [time_sleep.invoker_ready]
 }
