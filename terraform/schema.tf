@@ -9,6 +9,7 @@ removed {
 resource "terraform_data" "schema" {
   triggers_replace = {
     runner_hash       = filesha256("${path.module}/schema.tf")
+    script_hash       = filesha256("${path.module}/init-schema.sh")
     connection_string = yandex_ydb_database_serverless.app.ydb_full_endpoint
     image_url         = terraform_data.image.output
     schema = jsonencode({
@@ -19,24 +20,11 @@ resource "terraform_data" "schema" {
   }
 
   provisioner "local-exec" {
-    command = <<-EOT
-      set -eu
-      cleanup_image() {
-        initializer_status=$?
-        trap - EXIT
-        if ! docker image rm "$IMAGE_URL" >/dev/null; then
-          printf 'Не удалось удалить локальный тег образа %s.\n' "$IMAGE_URL" >&2
-        fi
-        exit "$initializer_status"
-      }
-      trap cleanup_image EXIT
-      export YC_IAM_TOKEN="$YC_TOKEN"
-      docker run --rm --entrypoint java \
-        -e YC_TOKEN -e YDB_CONNECTION_STRING -e YDB_SCHEMA \
-        "$IMAGE_URL" -cp '/opt/konspect/lib/*' \
-        ru.itis.infrastructure.ydb.YdbSchemaInitializer
-    EOT
+    command     = "bash \"$INIT_SCRIPT\""
+    working_dir = abspath(path.module)
     environment = {
+      INIT_SCRIPT           = abspath("${path.module}/init-schema.sh")
+      INIT_CONTAINER        = "konspect-init-${self.id}"
       IMAGE_URL             = self.triggers_replace.image_url
       YDB_CONNECTION_STRING = self.triggers_replace.connection_string
       YDB_SCHEMA            = self.triggers_replace.schema
