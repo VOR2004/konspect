@@ -8,6 +8,7 @@ removed {
 
 resource "terraform_data" "schema" {
   triggers_replace = {
+    runner_hash       = filesha256("${path.module}/schema.tf")
     connection_string = yandex_ydb_database_serverless.app.ydb_full_endpoint
     image_url         = terraform_data.image.output
     schema = jsonencode({
@@ -20,6 +21,15 @@ resource "terraform_data" "schema" {
   provisioner "local-exec" {
     command = <<-EOT
       set -eu
+      cleanup_image() {
+        initializer_status=$?
+        trap - EXIT
+        if ! docker image rm "$IMAGE_URL" >/dev/null; then
+          printf 'Не удалось удалить локальный тег образа %s.\n' "$IMAGE_URL" >&2
+        fi
+        exit "$initializer_status"
+      }
+      trap cleanup_image EXIT
       export YC_IAM_TOKEN="$YC_TOKEN"
       docker run --rm --entrypoint java \
         -e YC_TOKEN -e YDB_CONNECTION_STRING -e YDB_SCHEMA \
